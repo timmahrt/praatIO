@@ -111,6 +111,31 @@ class TestIo(PraatioTestCase):
 
         self.assertEqual(baselineTg, sut)
 
+    def _check_timestamp_roundtrip(self, start, end, point, fmt):
+        tg = textgrid.Textgrid()
+        tg.addTier(textgrid.IntervalTier("words", [(start, end, "word")], start, end))
+        tg.addTier(textgrid.PointTier("events", [(point, "event")], start, end))
+        path = join(self.outputRoot, "numeric-timestamps.TextGrid")
+        tg.save(path, fmt, includeBlankSpaces=False)
+        reread = textgrid.openTextgrid(path, False)
+        for name in tg.tierNames:
+            expected = tg.getTier(name)
+            actual = reread.getTier(name)
+            self.assertEqual(
+                (actual.minTimestamp, actual.maxTimestamp),
+                (expected.minTimestamp, expected.maxTimestamp),
+            )
+            self.assertEqual(actual.entries, expected.entries)
+
+    def test_long_roundtrips_negative_timestamps(self):
+        self._check_timestamp_roundtrip(-2.5, -1, -2.0, "long_textgrid")
+
+    def test_long_roundtrips_exponent_timestamps(self):
+        self._check_timestamp_roundtrip(1e-5, 2e-5, 1.5e-5, "long_textgrid")
+
+    def test_short_roundtrips_exponent_timestamps(self):
+        self._check_timestamp_roundtrip(1e-5, 2e-5, 1.5e-5, "short_textgrid")
+
     def test_tg_io(self):
         """Tests for reading/writing textgrid io"""
         fn = "textgrid_to_merge.TextGrid"
