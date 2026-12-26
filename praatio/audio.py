@@ -82,8 +82,10 @@ def readFramesAtTime(
     params = audiofile.getparams()
     frameRate = params[2]
 
-    audiofile.setpos(round(frameRate * startTime))
-    frames = audiofile.readframes(round(frameRate * (endTime - startTime)))
+    startFrame = round(frameRate * startTime)
+    endFrame = round(frameRate * endTime)
+    audiofile.setpos(startFrame)
+    frames = audiofile.readframes(endFrame - startFrame)
 
     return frames
 
@@ -307,7 +309,7 @@ class Wav(AbstractWav):
 
     def _getIndexAtTime(self, startTime: float) -> int:
         """Gets the index in the frame list for the given time"""
-        return round(startTime * self.frameRate * self.sampleWidth)
+        return round(startTime * self.frameRate) * self.sampleWidth
 
     @classmethod
     def open(cls, fn: str) -> "Wav":
