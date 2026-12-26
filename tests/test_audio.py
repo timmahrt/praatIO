@@ -345,6 +345,24 @@ class TestAudio(PraatioTestCase):
         with self.assertRaises(errors.ArgumentError) as _:
             audio.Wav.open(self.bobWavFN)
 
+    def test_wav_readers_round_each_slice_endpoint_to_a_frame(self):
+        filename = join(self.outputRoot, "frame_boundaries.wav")
+        samples = (1001, 2002, 3003, 4004)
+        with wave.open(filename, "wb") as wav:
+            wav.setparams((1, 2, 8, 0, "NONE", "not compressed"))
+            wav.writeframes(audio.convertToBytes(samples, 2))
+
+        start, end = 1.375 / 8, 2.625 / 8
+        for reader in (audio.Wav.open(filename), audio.QueryWav(filename)):
+            with self.subTest(reader=type(reader).__name__):
+                self.assertEqual((2002, 3003), reader.getSamples(start, end))
+                self.assertEqual(
+                    samples,
+                    reader.getSamples(0, start)
+                    + reader.getSamples(start, end)
+                    + reader.getSamples(end, reader.duration),
+                )
+
     def test_calculate_max_amplitude(self):
         self.assertEqual(127, audio.calculateMaxAmplitude(1))
         self.assertEqual(32_767, audio.calculateMaxAmplitude(2))
