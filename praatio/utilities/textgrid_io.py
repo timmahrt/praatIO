@@ -389,6 +389,13 @@ def _tgToJson(tgAsDict: Dict) -> str:
     return json.dumps(tgAsDict, ensure_ascii=False)
 
 
+def _readTimestamp(field: str, data: str) -> str:
+    # Praat time fields may be signed or written in scientific notation.
+    number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+    pattern = rf"^[ \t]*{field}[ \t]*=[ \t]*({number})[ \t]*$"
+    return reSearch(pattern, data, re.MULTILINE).group(1)
+
+
 def _parseNormalTextgrid(data: str) -> Dict:
     """
     Reads a normal textgrid
@@ -429,27 +436,15 @@ def _parseNormalTextgrid(data: str) -> Dict:
         ).groups()[0]
         tierName = re.sub(r'""', '"', tierName)
 
-        # "-0" has been reported as a potential start time
-        tierStartTimeStr = reSearch(
-            r"xmin ?= ?-?([\d.]+)\s*$", header, flags=re.MULTILINE
-        ).groups()[0]
-        tierStartTime = utils.strToIntOrFloat(tierStartTimeStr)
-
-        tierEndTimeStr = reSearch(
-            r"xmax ?= ?([\d.]+)\s*$", header, flags=re.MULTILINE
-        ).groups()[0]
-        tierEndTime = utils.strToIntOrFloat(tierEndTimeStr)
+        tierStartTime = _readTimestamp("xmin", header)
+        tierEndTime = _readTimestamp("xmax", header)
 
         # Get the tier entry list
         entries: List[Any] = []
         if tierType == INTERVAL_TIER:
             for element in tierData:
-                timeStart = reSearch(
-                    r"xmin ?= ?-?([\d.]+)\s*$", element, flags=re.MULTILINE
-                ).groups()[0]
-                timeEnd = reSearch(
-                    r"xmax ?= ?([\d.]+)\s*$", element, flags=re.MULTILINE
-                ).groups()[0]
+                timeStart = _readTimestamp("xmin", element)
+                timeEnd = _readTimestamp("xmax", element)
                 label = reSearch(
                     r"text ?= ?\"(.*)\"\s*$",
                     element,
@@ -461,9 +456,7 @@ def _parseNormalTextgrid(data: str) -> Dict:
                 entries.append(Interval(timeStart, timeEnd, label))
         else:
             for element in tierData:
-                time = reSearch(
-                    r"number ?= ?-?([\d.]+)\s*$", element, flags=re.MULTILINE
-                ).groups()[0]
+                time = _readTimestamp("number", element)
                 label = reSearch(
                     r"mark ?= ?\"(.*)\"\s*$",
                     element,
@@ -518,12 +511,9 @@ def _parseShortTextgrid(data: str) -> Dict:
 
         # Tier meta-information
         tierName, tierNameEndI = _fetchTextRow(tierData, metaStartI)
-        tierStartTimeStr, tierStartTimeI = _fetchRow(tierData, tierNameEndI)
-        tierEndTimeStr, tierEndTimeI = _fetchRow(tierData, tierStartTimeI)
+        tierStartTime, tierStartTimeI = _fetchRow(tierData, tierNameEndI)
+        tierEndTime, tierEndTimeI = _fetchRow(tierData, tierStartTimeI)
         startTimeI = _fetchRow(tierData, tierEndTimeI)[1]
-
-        tierStartTime = utils.strToIntOrFloat(tierStartTimeStr)
-        tierEndTime = utils.strToIntOrFloat(tierEndTimeStr)
 
         # Tier entry data
         entries: List[Any] = []
