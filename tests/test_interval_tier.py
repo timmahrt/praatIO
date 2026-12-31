@@ -232,6 +232,36 @@ class TestIntervalTier(PraatioTestCase):
             sut.getNonEntries(),
         )
 
+    def test_non_entries_respect_the_crop_origin(self):
+        tier = makeIntervalTier(
+            intervals=[Interval(11, 12, "word")], minT=0, maxT=20
+        )
+        cropped = tier.crop(10, 13, "truncated", False)
+        self.assertEqual(
+            [Interval(10, 11, ""), Interval(12, 13, "")], cropped.getNonEntries()
+        )
+
+    def test_crop_in_silence_keeps_the_full_gap(self):
+        tier = makeIntervalTier(intervals=[Interval(1, 2, "word")])
+        for rebase, start, end in [(False, 3, 5), (True, 0, 2)]:
+            with self.subTest(rebase=rebase):
+                cropped = tier.crop(3, 5, "truncated", rebase)
+                self.assertEqual((start, end), (cropped.minTimestamp, cropped.maxTimestamp))
+                self.assertEqual([Interval(start, end, "")], cropped.getNonEntries())
+
+    def test_rebased_lax_crop_keeps_silence_after_a_partial_word(self):
+        tier = makeIntervalTier(
+            intervals=[Interval(9, 11, "word")], minT=0, maxT=20
+        )
+        cropped = tier.crop(10, 13, "lax", True)
+        self.assertEqual([Interval(2, 4, "")], cropped.getNonEntries())
+
+    def test_non_entries_at_a_negative_origin(self):
+        tier = makeIntervalTier(
+            intervals=[Interval(-1, 1, "word")], minT=-2, maxT=1
+        )
+        self.assertEqual([Interval(-2, -1, "")], tier.getNonEntries())
+
     def test_crop_raises_error_if_mode_invalid(self):
         sut = textgrid.Textgrid()
 

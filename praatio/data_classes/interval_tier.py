@@ -155,17 +155,15 @@ class IntervalTier(textgrid_tier.TextgridTier):
         )
 
         if rebaseToZero is True:
-            newSmallestValue = newEntryList[0][0]
-            if newSmallestValue < cropStart:
-                timeDiff = newSmallestValue
-            else:
-                timeDiff = cropStart
+            timeDiff = cropStart
+            if newEntryList:
+                timeDiff = min(cropStart, newEntryList[0].start)
             newEntryList = [
                 Interval(start - timeDiff, end - timeDiff, label)
                 for start, end, label in newEntryList
             ]
             minT = 0.0
-            maxT = cropEnd - cropStart
+            maxT = cropEnd - timeDiff
         else:
             minT = cropStart
             maxT = cropEnd
@@ -410,28 +408,15 @@ class IntervalTier(textgrid_tier.TextgridTier):
 
         This can include unlabeled segments and regions marked as silent.
         """
-        entries = self.entries
-        invertedEntryList = [
-            Interval(entries[i].end, entries[i + 1].start, "")
-            for i in range(len(entries) - 1)
-        ]
+        invertedEntryList = []
+        start = self.minTimestamp
+        for entry in self.entries:
+            if start < entry.start:
+                invertedEntryList.append(Interval(start, entry.start, ""))
+            start = entry.end
 
-        # Remove entries that have no duration (ie lie between two entries
-        # that share a border)
-        invertedEntryList = [
-            interval for interval in invertedEntryList if interval.start < interval.end
-        ]
-
-        if entries[0].start > 0:
-            invertedEntryList.insert(0, Interval(0, entries[0].start, ""))
-
-        if entries[-1].end < self.maxTimestamp:
-            invertedEntryList.append(Interval(entries[-1].end, self.maxTimestamp, ""))
-
-        invertedEntryList = [
-            interval if isinstance(interval, Interval) else Interval(*interval)
-            for interval in invertedEntryList
-        ]
+        if start < self.maxTimestamp:
+            invertedEntryList.append(Interval(start, self.maxTimestamp, ""))
 
         return invertedEntryList
 
